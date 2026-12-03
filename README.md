@@ -1,44 +1,51 @@
 # Quiz Master
 
-Quiz Master is a sleek, modern, and responsive trivia application built with Vanilla JavaScript, HTML, and Tailwind CSS. It draws inspiration from Apple's design aesthetics, featuring a clean "glassmorphism" UI, smooth transitions, and a robust filtering system.
+A lightweight trivia app with an Apple-inspired glass UI, responsive gameplay, and a resilient OpenTDB integration. The project uses zero-build **HTML5, Vanilla JavaScript, and Tailwind CSS**; it runs directly in a modern browser without a package manager or build step.
 
-## Features
+## Overview & Getting Started
 
--   **Dynamic API Integration**: Fetches real-time trivia questions from the Open Trivia Database (OpenTDB).
--   **Comprehensive Filtering**:
-    -   **Category**: Choose from 20+ different trivia categories.
-    -   **Search**: Real-time keyword searching through questions and multiple-choice answers.
-    -   **Difficulty**: Filter by Easy, Medium, or Hard levels.
--   **Smart Sorting**: Sort fetched questions alphabetically or by difficulty level.
--   **Progressive UI**:
-    -   **Dark Mode**: Native dark/light mode toggle with persistent visibility fixes.
-    -   **Progress Bar**: Visual feedback on your progress through the quiz.
-    -   **Score Tracking**: Real-time score updates as you answer.
--   **Premium Design**: Features custom gradients, Inter typography, and Apple-style interactive elements.
+Open `index.html` in a modern browser to start the quiz. No installation or compilation is required. On the first run, the app fetches questions from [OpenTDB](https://opentdb.com/). It saves the latest successful question batch in `localStorage`, so that batch can be used when the API is unavailable or the browser is offline.
 
-## Use of Higher-Order Functions (HOFs)
+Tailwind CSS and Inter are loaded from CDNs for styling and typography. Previously cached questions support offline quiz fallback; initial use and CDN-provided styling still work best with an internet connection.
 
-The core logic of Quiz Master relies heavily on JavaScript's functional programming patterns, specifically Higher-Order Functions. This ensures the code is clean, declarative, and efficient.
+## Core & Gameplay Features
 
-### 1. `Map()`
-Map is used throughout the application to transform data and generate UI elements dynamically:
--   **Data Transformation**: Transforming raw API responses into a cleaner object structure.
--   **Category Hydration**: Converting the static category list into HTML `<option>` elements.
--   **UI Generation**: Iterating over answer arrays to create interactive choice buttons.
+- **Live discovery controls:** Filter by trivia category, difficulty, and keyword, then sort questions alphabetically or by difficulty. Keyword search checks both question text and answer choices.
+- **Timed Mode:** Optionally enable a 15-second limit per question, shown with an animated SVG circular countdown ring. A timeout locks the answer and reveals the correct choice.
+- **Streak bonuses:** Correct-answer streaks earn a `1.5x` multiplier from 3 consecutive correct answers and `2x` from 5. Streaks reset after an incorrect answer or timeout.
+- **50/50 lifeline:** Remove two incorrect choices once per round. It is unavailable for questions with fewer than four choices.
+- **Round analytics:** Review a difficulty-weighted score, average answer time, category accuracy, and achievements when the round ends.
+- **Lifetime Stats:** A glassmorphic Stats modal stores games played, total answers, overall accuracy, best streak, and category accuracy in `localStorage`. Resetting stats requires confirmation.
+- **Adaptive appearance:** Switch between dark and light themes. Frosted glass surfaces, subtle transitions, and responsive layouts carry through the filters, quiz, analytics, and stats modal.
 
-### 2. `Filter()`
-The `evaluatePipeline` function uses `.filter()` to implement the real-time search and categorization engine. It creates a new subset of questions that simultaneously satisfy:
--   The user's search keyword.
--   The selected difficulty level.
+## Higher-Order Functions (HOFs) Architecture
 
-### 3. `Sort()`
-The application uses `.sort()` to organize questions based on user preference:
--   **Alphabetical**: Sorting by the question text content.
--   **Difficulty**: Using a mapping object `{easy: 1, medium: 2, hard: 3}` to sort questions logically.
+The app uses array methods and composable predicates to keep question processing and round summaries declarative:
 
-### 4. `Find()`
-Within the filter pipeline, `.find()` is used to check if a search term matches any of the possible answers for a question, allowing for deeper search capabilities beyond just the question title.
+- **`.map()` — normalize and render:** Normalize OpenTDB results into quiz question objects, hydrate category choices, and render answer controls.
+- **Curried predicates with `.every()` — filter composition:** `byCategory(category)`, `byDifficulty(difficulty)`, and `bySearchTerm(term)` each return a question predicate. The pipeline keeps questions that satisfy every predicate.
+- **`.find()` — answer search:** `bySearchTerm` searches the answers array and matches a keyword against any choice as well as the question text.
+- **`.sort()` — ordering:** Sort by question text or by an explicit difficulty mapping (`easy: 1`, `medium: 2`, `hard: 3`).
+- **`.reduce()` — round analytics:** Calculate multiplier-adjusted difficulty-weighted score (`easy: 10`, `medium: 20`, `hard: 30` base points), average answer time, and per-category accuracy totals.
+- **`.some()` and `.every()` — achievements:** Award Speed Demon when at least one answer is quick, Flawless Victory when every answer is correct, and Hardcore Challenger when every hard question answered is correct and the round included a hard question.
 
-## Getting Started
+## API Resilience & Accessibility
 
-Simply open `index.html` in your browser. No build steps or dependencies are required other than an active internet connection to fetch questions from the API.
+- **OpenTDB session tokens:** Request a session token from `api_token.php?command=request` and retain it in `sessionStorage` to reduce duplicate questions. A `response_code: 4` response automatically resets the token and retries.
+- **Rate-limit protection:** A `response_code: 5` response starts an enforced five-second fetch lock with a visible countdown and disabled fetch controls.
+- **Safe entity decoding:** Decode API text with `DOMParser`; render question and answer content as text rather than interpreting API strings as HTML.
+- **Offline batch fallback:** Store the last successful batch in `localStorage` and use it if a later API request fails.
+- **Keyboard navigation:** Use `1`–`4` or `A`–`D` to select an enabled answer, `Enter` or `Space` to advance after answering, and `Escape` to close the Stats modal. Shortcuts are ignored while a form field is focused or the modal is open.
+- **Screen-reader feedback:** A polite live region announces answer results, activated streak multipliers, and round completion without announcing each timer tick. Controls expose pressed and disabled states.
+- **Motion sensitivity:** Correct-answer pulses and incorrect/timeout shakes are enabled only when `prefers-reduced-motion: no-preference` applies.
+
+## Browser Storage
+
+Quiz Master uses browser storage locally:
+
+| Storage | Purpose |
+| --- | --- |
+| `sessionStorage` | OpenTDB session token |
+| `localStorage` | Latest successful question batch and lifetime player stats |
+
+Clearing site data removes the saved batch and lifetime stats. No account or server-side profile is required.
