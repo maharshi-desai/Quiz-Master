@@ -32,7 +32,12 @@ const state = {
     score: 0,
     hasAnswered: false,
     answerHistory: [],
-    questionStartTime: 0
+    questionStartTime: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    lifelineAvailable: true,
+    timedMode: false,
+    timerInterval: null
 };
 
 const UI = {
@@ -62,7 +67,13 @@ const UI = {
     curNum: document.getElementById('current-question-num'),
     totNum: document.getElementById('total-questions-num'),
     optList: document.getElementById('options-container'),
-    progressBar: document.getElementById('progress-bar')
+    progressBar: document.getElementById('progress-bar'),
+    timedToggle: document.getElementById('timed-mode-toggle'),
+    timer: document.getElementById('question-timer'),
+    timerSeconds: document.getElementById('timer-seconds'),
+    timerRing: document.getElementById('timer-ring-progress'),
+    streakBadge: document.getElementById('streak-badge'),
+    lifeline: document.getElementById('lifeline-btn')
 };
 
 const decodeText = (value) => {
@@ -75,6 +86,49 @@ const CACHE_KEY = 'quizmaster_last_batch';
 let cooldownUntil = 0;
 let cooldownTimer = null;
 let fetchInProgress = false;
+const TIMER_DURATION_MS = 15000;
+const TIMER_CIRCUMFERENCE = 2 * Math.PI * 18;
+
+const clearQuestionTimer = () => {
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    state.timerInterval = null;
+};
+
+const updateStreakBadge = () => {
+    const multiplier = state.currentStreak >= 5 ? 2 : state.currentStreak >= 3 ? 1.5 : 1;
+    UI.streakBadge.textContent = state.currentStreak ? `${state.currentStreak} streak · ${multiplier}x` : '';
+    UI.streakBadge.classList.toggle('hidden', state.currentStreak < 3);
+};
+
+const startQuestionTimer = () => {
+    clearQuestionTimer();
+    UI.timer.classList.toggle('hidden', !state.timedMode);
+    UI.timer.classList.toggle('flex', state.timedMode);
+    if (!state.timedMode) return;
+    const tick = () => {
+        if (state.hasAnswered) return clearQuestionTimer();
+        const remaining = Math.max(0, TIMER_DURATION_MS - (performance.now() - state.questionStartTime));
+        const seconds = Math.ceil(remaining / 1000);
+        UI.timerSeconds.textContent = seconds;
+        UI.timerRing.style.strokeDashoffset = String(TIMER_CIRCUMFERENCE * (1 - remaining / TIMER_DURATION_MS));
+        if (remaining <= 0) {
+            clearQuestionTimer();
+            registerClick(null, null, true);
+        }
+    };
+    tick();
+    state.timerInterval = setInterval(tick, 100);
+};
+
+const useLifeline = () => {
+    if (!state.lifelineAvailable || state.hasAnswered) return;
+    const incorrectButtons = Array.from(UI.optList.children)
+        .filter(button => button.textContent !== state.filteredQuestions[state.currentIndex].correctAnswer && !button.disabled)
+        .slice(0, 2);
+    incorrectButtons.forEach(button => { button.disabled = true; button.classList.add('lifeline-removed'); });
+    state.lifelineAvailable = false;
+    UI.lifeline.disabled = true;
+};
 
 const setFetchControlsDisabled = (disabled) => {
     UI.btnRetry.disabled = disabled;
@@ -195,6 +249,7 @@ const renderPrompt = () => {
     }
 
     activateView('quiz');
+    clearQuestionTimer();
     state.hasAnswered = false;
     UI.btnNext.classList.add('hidden');
     UI.optList.replaceChildren();
@@ -218,20 +273,32 @@ const renderPrompt = () => {
         return ansText;
     });
 
+    const enoughOptions = curr.answers.length >= 4;
+    UI.lifeline.disabled = !state.lifelineAvailable || !enoughOptions;
+    UI.lifeline.classList.toggle('opacity-50', UI.lifeline.disabled);
+    UI.timerRing.style.strokeDasharray = String(TIMER_CIRCUMFERENCE);
+    UI.timerRing.style.strokeDashoffset = '0';
+    startQuestionTimer();
+
     const progress = ((state.currentIndex + 1) / state.filteredQuestions.length) * 100;
     if (UI.progressBar) UI.progressBar.style.width = progress + '%';
 };
 
-const registerClick = (chosenAns, elementClicked) => {
+const registerClick = (chosenAns, elementClicked, timedOut = false) => {
     if (state.hasAnswered) return;
     state.hasAnswered = true;
+    clearQuestionTimer();
 
     const curr = state.filteredQuestions[state.currentIndex];
-    const correct = chosenAns === curr.correctAnswer;
-    state.answerHistory.push({ category: curr.category, difficulty: curr.difficulty, isCorrect: correct, timeTakenMs: Math.round(performance.now() - state.questionStartTime) });
+    const correct = !timedOut && chosenAns === curr.correctAnswer;
+    state.currentStreak = correct ? state.currentStreak + 1 : 0;
+    state.bestStreak = Math.max(state.bestStreak, state.currentStreak);
+    const multiplier = state.currentStreak >= 5 ? 2 : state.currentStreak >= 3 ? 1.5 : 1;
+    state.answerHistory.push({ category: curr.category, difficulty: curr.difficulty, isCorrect: correct, timeTakenMs: timedOut ? TIMER_DURATION_MS : Math.round(performance.now() - state.questionStartTime), multiplier });
+    updateStreakBadge();
 
     if (correct) {
-        state.score += 1;
+        state.score += ({ easy: 10, medium: 20, hard: 30 }[curr.difficulty] || 0) * multiplier;
         UI.scoreDisp.textContent = state.score;
     }
 
@@ -256,7 +323,7 @@ const registerClick = (chosenAns, elementClicked) => {
 
 const renderAnalytics = () => {
     const history = state.answerHistory;
-    const weightedScore = history.reduce((sum, answer) => sum + (answer.isCorrect ? ({ easy: 10, medium: 20, hard: 30 }[answer.difficulty] || 0) : 0), 0);
+    const weightedScore = history.reduce((sum, answer) => sum + (answer.isCorrect ? ({ easy: 10, medium: 20, hard: 30 }[answer.difficulty] || 0) * answer.multiplier : 0), 0);
     const averageSeconds = history.length ? history.reduce((sum, answer) => sum + answer.timeTakenMs, 0) / history.length / 1000 : 0;
     const categories = history.reduce((summary, answer) => {
         const entry = summary[answer.category] || { total: 0, correct: 0 };
@@ -278,11 +345,12 @@ const renderAnalytics = () => {
         UI.analyticsAccuracy.appendChild(row);
     });
     const badges = [flawless && 'Flawless Victory', hardcore && 'Hardcore Challenger', speedDemon && 'Speed Demon'].filter(Boolean);
-    UI.analyticsBadges.textContent = badges.length ? badges.join(' · ') : 'No badges this round';
+    UI.analyticsBadges.textContent = `${badges.length ? badges.join(' · ') : 'No badges this round'} · Best streak: ${state.bestStreak}`;
     activateView('analytics');
 };
 
 const networkFetch = async () => {
+    clearQuestionTimer();
     if (Date.now() < cooldownUntil || fetchInProgress) return;
     fetchInProgress = true;
     activateView('loading');
@@ -290,6 +358,11 @@ const networkFetch = async () => {
     state.currentIndex = 0;
     const catId = UI.catSel.value;
     state.answerHistory = [];
+    state.currentStreak = 0;
+    state.bestStreak = 0;
+    state.lifelineAvailable = true;
+    updateStreakBadge();
+    UI.lifeline.disabled = false;
     const cachedBatch = () => {
         try {
             const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -339,6 +412,16 @@ const injectTriggers = () => {
     UI.catSel.addEventListener('change', networkFetch);
     UI.btnRetry.addEventListener('click', networkFetch);
     UI.btnPlayAgain.addEventListener('click', networkFetch);
+    UI.timedToggle.addEventListener('click', () => {
+        state.timedMode = !state.timedMode;
+        UI.timedToggle.setAttribute('aria-pressed', String(state.timedMode));
+        UI.timedToggle.textContent = `Timed Mode: ${state.timedMode ? 'On' : 'Off'}`;
+        if (state.filteredQuestions.length && !state.hasAnswered) {
+            state.questionStartTime = performance.now();
+            startQuestionTimer();
+        }
+    });
+    UI.lifeline.addEventListener('click', useLifeline);
 
     [UI.searchInput, UI.diffSel, UI.sortSel].map(node => {
         node.addEventListener('input', evaluatePipeline);

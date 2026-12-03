@@ -41,6 +41,8 @@
             <h1 class="title-gradient text-3xl font-bold tracking-tight mb-1">Quiz Master</h1>
             <p class="text-sm text-gray-500 dark:text-gray-400 font-medium">Test your knowledge</p>
         </div>
+        <div class="flex items-center gap-3">
+        <button id="timed-mode-toggle" type="button" aria-pressed="false" class="timed-pill px-4 py-2 rounded-full text-sm font-semibold" aria-label="Toggle 15 second timed mode">Timed Mode: Off</button>
         <button id="theme-toggle"
             class="p-3 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 transition-colors duration-200"
             aria-label="Toggle dark mode">
@@ -56,6 +58,7 @@
                     d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
             </svg>
         </button>
+        </div>
     </header>
 
     <div class="w-full max-w-3xl flex flex-col md:flex-row gap-3 mb-8">
@@ -120,14 +123,19 @@
                     <span id="question-difficulty"
                         class="capitalize text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400">Easy</span>
                 </div>
-                <div class="text-apple-blue dark:text-apple-blueDark font-bold tracking-tight">
-                    Score: <span id="score-display">0</span>
+                <div class="flex items-center gap-3">
+                    <span id="streak-badge" class="hidden streak-badge px-3 py-1 rounded-full text-xs font-bold" aria-live="polite"></span>
+                    <div class="text-apple-blue dark:text-apple-blueDark font-bold tracking-tight">Score: <span id="score-display">0</span></div>
                 </div>
             </div>
 
             <div class="w-full mb-5">
-                <div class="w-full text-xs font-bold text-gray-400 uppercase tracking-widest mb-2.5 text-center sm:text-left">
-                    Question <span id="current-question-num" class="text-gray-800 dark:text-gray-200">1</span> of <span id="total-questions-num">10</span>
+                <div class="w-full flex justify-between items-center mb-2.5">
+                    <div class="text-xs font-bold text-gray-400 uppercase tracking-widest text-center sm:text-left">Question <span id="current-question-num" class="text-gray-800 dark:text-gray-200">1</span> of <span id="total-questions-num">10</span></div>
+                    <div id="question-timer" class="hidden items-center gap-2 text-sm font-semibold tabular-nums" aria-live="off">
+                        <svg class="timer-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-ring-track" cx="22" cy="22" r="18"></circle><circle id="timer-ring-progress" class="timer-ring-progress" cx="22" cy="22" r="18"></circle></svg>
+                        <span><span id="timer-seconds">15</span>s</span>
+                    </div>
                 </div>
                 <div class="w-full h-[3px] rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
                     <div id="progress-bar" class="progress-bar h-full" style="width: 10%"></div>
@@ -139,8 +147,11 @@
                 Question goes here?
             </h2>
 
-            <div id="options-container" class="w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-10 flex-1">
+            <div class="w-full flex justify-between items-center mb-3">
+                <span class="text-xs text-gray-500 dark:text-gray-400">Choose your answer</span>
+                <button id="lifeline-btn" type="button" class="lifeline-btn px-4 py-2 rounded-full text-xs font-bold">50/50</button>
             </div>
+            <div id="options-container" class="w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-10 flex-1"></div>
 
             <div class="w-full flex justify-end">
                 <button id="next-btn"

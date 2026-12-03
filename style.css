@@ -155,3 +155,24 @@ body {
 
 .skeleton-line { height: 1rem; border-radius: .65rem; background: linear-gradient(100deg,rgba(124,58,237,.08) 25%,rgba(124,58,237,.2) 45%,rgba(124,58,237,.08) 65%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
 @keyframes shimmer { to { background-position-x: -200%; } }
+
+.timed-pill, .lifeline-btn {
+    color: #6d28d9;
+    background: rgba(255, 255, 255, .62);
+    border: 1px solid rgba(124, 58, 237, .2);
+    backdrop-filter: blur(12px);
+    transition: background .2s ease, color .2s ease, transform .2s ease;
+}
+.timed-pill[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, #7c3aed, #a855f7); }
+.dark .timed-pill, .dark .lifeline-btn { color: #c4b5fd; background: rgba(255,255,255,.08); border-color: rgba(196,181,253,.25); }
+.dark .timed-pill[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, #7c3aed, #a855f7); }
+.streak-badge { color: #6d28d9; background: rgba(167,139,250,.14); border: 1px solid rgba(124,58,237,.16); backdrop-filter: blur(12px); }
+.dark .streak-badge { color: #ddd6fe; background: rgba(167,139,250,.16); }
+.timer-ring { width: 2.5rem; height: 2.5rem; transform: rotate(-90deg); }
+.timer-ring-track, .timer-ring-progress { fill: none; stroke-width: 3.5; }
+.timer-ring-track { stroke: rgba(124,58,237,.14); }
+.timer-ring-progress { stroke: #7c3aed; stroke-linecap: round; transition: stroke-dashoffset .1s linear; }
+.dark .timer-ring-progress { stroke: #c4b5fd; }
+#question-timer { color: #6d28d9; }
+.lifeline-btn:disabled { cursor: not-allowed; }
+.option-btn.lifeline-removed { opacity: .28; filter: grayscale(.7); text-decoration: line-through; cursor: not-allowed; }
