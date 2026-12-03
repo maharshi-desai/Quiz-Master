@@ -82,7 +82,8 @@ const UI = {
     lifetimeGames: document.getElementById('lifetime-games'),
     lifetimeAccuracy: document.getElementById('lifetime-accuracy'),
     lifetimeStreak: document.getElementById('lifetime-streak'),
-    lifetimeCategory: document.getElementById('lifetime-category')
+    lifetimeCategory: document.getElementById('lifetime-category'),
+    announcer: document.getElementById('quiz-announcer')
 };
 
 const decodeText = (value) => {
@@ -109,6 +110,8 @@ const clearQuestionTimer = () => {
     if (state.timerInterval) clearInterval(state.timerInterval);
     state.timerInterval = null;
 };
+
+const announce = (message) => { UI.announcer.textContent = ''; requestAnimationFrame(() => { UI.announcer.textContent = message; }); };
 
 const updateStreakBadge = () => {
     const multiplier = state.currentStreak >= 5 ? 2 : state.currentStreak >= 3 ? 1.5 : 1;
@@ -144,6 +147,9 @@ const useLifeline = () => {
     incorrectButtons.forEach(button => { button.disabled = true; button.classList.add('lifeline-removed'); });
     state.lifelineAvailable = false;
     UI.lifeline.disabled = true;
+    UI.lifeline.setAttribute('aria-disabled', 'true');
+    UI.lifeline.setAttribute('aria-pressed', 'true');
+    incorrectButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
 };
 
 const setFetchControlsDisabled = (disabled) => {
@@ -283,6 +289,7 @@ const renderPrompt = () => {
     curr.answers.map(ansText => {
         const btn = document.createElement('button');
         btn.className = 'option-btn';
+        btn.setAttribute('aria-disabled', 'false');
         const keycap = document.createElement('span');
         keycap.className = 'option-keycap';
         keycap.setAttribute('aria-hidden', 'true');
@@ -298,6 +305,8 @@ const renderPrompt = () => {
 
     const enoughOptions = curr.answers.length >= 4;
     UI.lifeline.disabled = !state.lifelineAvailable || !enoughOptions;
+    UI.lifeline.setAttribute('aria-disabled', String(UI.lifeline.disabled));
+    UI.lifeline.setAttribute('aria-pressed', String(!state.lifelineAvailable));
     UI.lifeline.classList.toggle('opacity-50', UI.lifeline.disabled);
     UI.timerRing.style.strokeDasharray = String(TIMER_CIRCUMFERENCE);
     UI.timerRing.style.strokeDashoffset = '0';
@@ -319,6 +328,8 @@ const registerClick = (chosenAns, elementClicked, timedOut = false) => {
     const multiplier = state.currentStreak >= 5 ? 2 : state.currentStreak >= 3 ? 1.5 : 1;
     state.answerHistory.push({ category: curr.category, difficulty: curr.difficulty, isCorrect: correct, timeTakenMs: timedOut ? TIMER_DURATION_MS : Math.round(performance.now() - state.questionStartTime), multiplier });
     updateStreakBadge();
+    const resultMessage = timedOut ? `Time is up. The correct answer is ${curr.correctAnswer}.` : correct ? `Correct answer. Streak ${state.currentStreak}.` : `Incorrect. The correct answer is ${curr.correctAnswer}.`;
+    announce(multiplier > 1 && correct ? `${resultMessage} ${multiplier} times streak multiplier activated.` : resultMessage);
 
     if (correct) {
         state.score += ({ easy: 10, medium: 20, hard: 30 }[curr.difficulty] || 0) * multiplier;
@@ -331,6 +342,7 @@ const registerClick = (chosenAns, elementClicked, timedOut = false) => {
 
         if (textVal === curr.correctAnswer) {
             btnElm.classList.add('correct');
+            if (timedOut) btnElm.classList.add('timed-out-reveal');
         } else if (textVal === chosenAns && !correct) {
             btnElm.classList.add('incorrect');
         } else {
@@ -383,6 +395,7 @@ const renderAnalytics = () => {
     });
     const badges = [flawless && 'Flawless Victory', hardcore && 'Hardcore Challenger', speedDemon && 'Speed Demon'].filter(Boolean);
     UI.analyticsBadges.textContent = `${badges.length ? badges.join(' · ') : 'No badges this round'} · Best streak: ${state.bestStreak}`;
+    announce(`Round complete. ${history.length} questions answered. Score ${weightedScore} points. Best streak ${state.bestStreak}.`);
     activateView('analytics');
 };
 
@@ -401,6 +414,8 @@ const networkFetch = async () => {
     state.lifelineAvailable = true;
     updateStreakBadge();
     UI.lifeline.disabled = false;
+    UI.lifeline.setAttribute('aria-disabled', 'false');
+    UI.lifeline.setAttribute('aria-pressed', 'false');
     const cachedBatch = () => {
         try {
             const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -477,6 +492,7 @@ const injectTriggers = () => {
     UI.timedToggle.addEventListener('click', () => {
         state.timedMode = !state.timedMode;
         UI.timedToggle.setAttribute('aria-pressed', String(state.timedMode));
+        UI.timedToggle.setAttribute('aria-label', `Timed Mode ${state.timedMode ? 'on' : 'off'}`);
         UI.timedToggle.textContent = `Timed Mode: ${state.timedMode ? 'On' : 'Off'}`;
         if (state.filteredQuestions.length && !state.hasAnswered) {
             state.questionStartTime = performance.now();

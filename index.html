@@ -36,6 +36,7 @@
 <body
     class="bg-apple-50 dark:bg-apple-900 text-apple-900 dark:text-apple-50 min-h-screen flex flex-col items-center py-10 px-4 md:px-8">
 
+    <div id="quiz-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
     <header class="w-full max-w-3xl flex justify-between items-center mb-10 px-2">
         <div>
             <h1 class="title-gradient text-3xl font-bold tracking-tight mb-1">Quiz Master</h1>
@@ -62,7 +63,7 @@
         </div>
     </header>
 
-    <div class="w-full max-w-3xl flex flex-col md:flex-row gap-3 mb-8">
+    <div class="filter-bar glass-surface w-full max-w-3xl flex flex-col md:flex-row gap-3 mb-8">
         <select id="category-select" class="apple-input flex-1 p-3.5 rounded-xl text-sm font-medium cursor-pointer">
             <option value="any">Start with any Category</option>
         </select>
@@ -87,7 +88,7 @@
     </div>
 
     <main
-        class="w-full max-w-3xl glass-card rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] p-8 md:p-10 relative overflow-hidden flex flex-col">
+        class="quiz-shell glass-surface w-full max-w-3xl glass-card rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] p-8 md:p-10 relative overflow-hidden flex flex-col">
 
         <div id="loading-view" class="hidden flex-col justify-center items-center py-12" aria-live="polite">
             <div class="skeleton-card glass-card w-full rounded-2xl p-6 mb-5"><div class="skeleton-line w-1/3"></div><div class="skeleton-line w-4/5 h-8 mt-6"></div><div class="skeleton-line w-2/3 mt-3"></div><div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8"><div class="skeleton-line h-14"></div><div class="skeleton-line h-14"></div><div class="skeleton-line h-14"></div><div class="skeleton-line h-14"></div></div></div>
@@ -150,7 +151,7 @@
 
             <div class="w-full flex justify-between items-center mb-3">
                 <span class="text-xs text-gray-500 dark:text-gray-400">Choose your answer</span>
-                <button id="lifeline-btn" type="button" class="lifeline-btn px-4 py-2 rounded-full text-xs font-bold">50/50</button>
+                <button id="lifeline-btn" type="button" aria-pressed="false" aria-disabled="true" class="lifeline-btn px-4 py-2 rounded-full text-xs font-bold">50/50</button>
             </div>
             <div id="options-container" class="w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-10 flex-1"></div>
 
@@ -163,7 +164,7 @@
         </div>
 
         <section id="analytics-view" class="hidden flex-col w-full py-8" aria-live="polite">
-            <div class="glass-card rounded-2xl border border-white/40 dark:border-white/10 p-7 md:p-9 shadow-lg">
+            <div class="analytics-card glass-surface rounded-2xl p-7 md:p-9 shadow-lg">
                 <p class="text-xs font-bold uppercase tracking-[.2em] text-purple-600 dark:text-purple-300 mb-2">Round complete</p>
                 <h2 class="text-3xl font-bold tracking-tight mb-7">Analytics Summary</h2>
                 <div class="grid sm:grid-cols-2 gap-4 mb-7">
