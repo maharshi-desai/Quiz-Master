@@ -45,6 +45,7 @@ const UI = {
     vEmpty: document.getElementById('empty-view'),
     errMsg: document.getElementById('error-message'),
     btnRetry: document.getElementById('retry-btn'),
+    cooldownMsg: document.getElementById('cooldown-message'),
     btnNext: document.getElementById('next-btn'),
     qCategory: document.getElementById('question-category'),
     qDifficulty: document.getElementById('question-difficulty'),
@@ -56,10 +57,52 @@ const UI = {
     progressBar: document.getElementById('progress-bar')
 };
 
-const decodeText = (str) => {
-    const txt = document.createElement("textarea");
-    txt.innerHTML = str;
-    return txt.value;
+const decodeText = (value) => {
+    const parser = new DOMParser();
+    return parser.parseFromString(String(value ?? ''), 'text/html').documentElement.textContent;
+};
+
+const TOKEN_KEY = 'opentdb_session_token';
+const CACHE_KEY = 'quizmaster_last_batch';
+let cooldownUntil = 0;
+let cooldownTimer = null;
+let fetchInProgress = false;
+
+const setFetchControlsDisabled = (disabled) => {
+    UI.btnRetry.disabled = disabled;
+    UI.btnNext.disabled = disabled;
+    UI.catSel.disabled = disabled;
+};
+
+const startRateLimitCooldown = () => {
+    cooldownUntil = Date.now() + 5000;
+    setFetchControlsDisabled(true);
+    UI.cooldownMsg.classList.remove('hidden');
+    const update = () => {
+        const seconds = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+        UI.cooldownMsg.textContent = seconds > 0 ? `Rate limited. Try again in ${seconds} second${seconds === 1 ? '' : 's'}.` : 'You can try again now.';
+        if (seconds === 0) {
+            clearInterval(cooldownTimer);
+            cooldownTimer = null;
+            setFetchControlsDisabled(false);
+            setTimeout(() => UI.cooldownMsg.classList.add('hidden'), 900);
+        }
+    };
+    clearInterval(cooldownTimer);
+    update();
+    cooldownTimer = setInterval(update, 200);
+};
+const getToken = async (reset = false) => {
+    if (reset) sessionStorage.removeItem(TOKEN_KEY);
+    let token = sessionStorage.getItem(TOKEN_KEY);
+    if (!token) {
+        const response = await fetch('https://opentdb.com/api_token.php?command=request');
+        const data = await response.json();
+        if (data.response_code !== 0 || !data.token) throw new Error('Could not start a trivia session.');
+        token = data.token;
+        sessionStorage.setItem(TOKEN_KEY, token);
+    }
+    return token;
 };
 
 const randomizeOrder = (arr) => arr
@@ -144,7 +187,7 @@ const renderPrompt = () => {
     activateView('quiz');
     state.hasAnswered = false;
     UI.btnNext.classList.add('hidden');
-    UI.optList.innerHTML = '';
+    UI.optList.replaceChildren();
     
     const curr = state.filteredQuestions[state.currentIndex];
 
@@ -200,31 +243,50 @@ const registerClick = (chosenAns, elementClicked) => {
 };
 
 const networkFetch = async () => {
+    if (Date.now() < cooldownUntil || fetchInProgress) return;
+    fetchInProgress = true;
     activateView('loading');
     state.score = 0;
     state.currentIndex = 0;
-    
     const catId = UI.catSel.value;
-    let targetEndpoint = 'https://opentdb.com/api.php?amount=10';
-    if (catId !== 'any') targetEndpoint += `&category=${catId}`;
-
+    const cachedBatch = () => {
+        try {
+            const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+            return cached?.category === catId && Array.isArray(cached.questions) ? cached.questions : null;
+        } catch { return null; }
+    };
     try {
-        const req = await fetch(targetEndpoint);
-        if (!req.ok) throw new Error("HTTP connection failed");
-        const respData = await req.json();
-
-        if (respData.response_code !== 0 || !respData.results || respData.results.length === 0) {
-            throw new Error("No trivia questions returned for this selection.");
+        const token = await getToken();
+        const params = new URLSearchParams({ amount: '10', token });
+        if (catId !== 'any') params.set('category', catId);
+        const req = await fetch(`https://opentdb.com/api.php?${params}`);
+        if (!req.ok) throw new Error('HTTP connection failed');
+        const data = await req.json();
+        if (data.response_code === 4) {
+            const fresh = await getToken(true);
+            params.set('token', fresh);
+            const retry = await fetch(`https://opentdb.com/api.php?${params}`);
+            const retried = await retry.json();
+            if (retried.response_code !== 0 || !retried.results?.length) throw new Error('No trivia questions returned for this selection.');
+            data.results = retried.results;
+        } else if (data.response_code === 5) {
+            startRateLimitCooldown();
+            throw new Error('OpenTDB rate limit reached.');
+        } else if (data.response_code !== 0 || !data.results?.length) {
+            throw new Error('No trivia questions returned for this selection.');
         }
-
-        state.allQuestions = respData.results.map(transformQuestion);
-        
+        state.allQuestions = data.results.map(transformQuestion);
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ category: catId, questions: state.allQuestions })); } catch {}
         evaluatePipeline();
-
     } catch (err) {
         console.error(err);
-        UI.errMsg.textContent = err.message || "Failed to load knowledge. Please retry.";
+        const cached = cachedBatch();
+        if (cached) { state.allQuestions = cached; evaluatePipeline(); return; }
+        UI.errMsg.textContent = err.message || 'Failed to load questions. Please retry.';
         activateView('error');
+    } finally {
+        fetchInProgress = false;
+        if (Date.now() >= cooldownUntil) setFetchControlsDisabled(false);
     }
 };
 

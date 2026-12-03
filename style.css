@@ -152,3 +152,6 @@ body {
 .dark ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.15);
 }
+
+.skeleton-line { height: 1rem; border-radius: .65rem; background: linear-gradient(100deg,rgba(124,58,237,.08) 25%,rgba(124,58,237,.2) 45%,rgba(124,58,237,.08) 65%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
+@keyframes shimmer { to { background-position-x: -200%; } }
