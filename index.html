@@ -150,6 +150,22 @@
             </div>
         </div>
 
+        <section id="analytics-view" class="hidden flex-col w-full py-8" aria-live="polite">
+            <div class="glass-card rounded-2xl border border-white/40 dark:border-white/10 p-7 md:p-9 shadow-lg">
+                <p class="text-xs font-bold uppercase tracking-[.2em] text-purple-600 dark:text-purple-300 mb-2">Round complete</p>
+                <h2 class="text-3xl font-bold tracking-tight mb-7">Analytics Summary</h2>
+                <div class="grid sm:grid-cols-2 gap-4 mb-7">
+                    <div class="rounded-xl bg-white/50 dark:bg-white/5 p-4"><p class="text-sm text-gray-500 dark:text-gray-400">Difficulty-weighted score</p><p id="analytics-score" class="text-2xl font-bold mt-1">0 points</p></div>
+                    <div class="rounded-xl bg-white/50 dark:bg-white/5 p-4"><p class="text-sm text-gray-500 dark:text-gray-400">Average answer time</p><p id="analytics-time" class="text-2xl font-bold mt-1">0.0 seconds</p></div>
+                </div>
+                <h3 class="font-semibold mb-2">Category accuracy</h3>
+                <ul id="analytics-accuracy" class="space-y-2 text-sm text-gray-600 dark:text-gray-300 mb-7"></ul>
+                <h3 class="font-semibold mb-2">Badges</h3>
+                <p id="analytics-badges" class="text-sm text-purple-700 dark:text-purple-300 mb-7"></p>
+                <button id="play-again-btn" class="px-8 py-3 bg-apple-900 dark:bg-white text-white dark:text-apple-900 rounded-full font-semibold hover:opacity-85">Play Again</button>
+            </div>
+        </section>
+
         <div id="empty-view" class="hidden flex-col items-center text-center py-20">
             <div
                 class="h-16 w-16 bg-gray-100 dark:bg-gray-800 text-gray-400 rounded-full flex items-center justify-center mb-6">

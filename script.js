@@ -30,7 +30,9 @@ const state = {
     filteredQuestions: [],
     currentIndex: 0,
     score: 0,
-    hasAnswered: false
+    hasAnswered: false,
+    answerHistory: [],
+    questionStartTime: 0
 };
 
 const UI = {
@@ -43,6 +45,12 @@ const UI = {
     vError: document.getElementById('error-view'),
     vQuiz: document.getElementById('quiz-view'),
     vEmpty: document.getElementById('empty-view'),
+    vAnalytics: document.getElementById('analytics-view'),
+    analyticsScore: document.getElementById('analytics-score'),
+    analyticsTime: document.getElementById('analytics-time'),
+    analyticsAccuracy: document.getElementById('analytics-accuracy'),
+    analyticsBadges: document.getElementById('analytics-badges'),
+    btnPlayAgain: document.getElementById('play-again-btn'),
     errMsg: document.getElementById('error-message'),
     btnRetry: document.getElementById('retry-btn'),
     cooldownMsg: document.getElementById('cooldown-message'),
@@ -122,7 +130,7 @@ const transformQuestion = (apiData) => ({
 });
 
 const activateView = (viewName) => {
-    [UI.vLoad, UI.vError, UI.vQuiz, UI.vEmpty].map(el => {
+    [UI.vLoad, UI.vError, UI.vQuiz, UI.vEmpty, UI.vAnalytics].map(el => {
         el.classList.add('hidden');
         el.classList.remove('flex');
     });
@@ -139,6 +147,9 @@ const activateView = (viewName) => {
     } else if (viewName === 'empty') {
         UI.vEmpty.classList.remove('hidden');
         UI.vEmpty.classList.add('flex');
+    } else if (viewName === 'analytics') {
+        UI.vAnalytics.classList.remove('hidden');
+        UI.vAnalytics.classList.add('flex');
     }
 };
 
@@ -152,28 +163,27 @@ const hydrateCategories = () => {
     });
 };
 
+const byCategory = (category) => (question) => category === 'any' || question.category === category;
+const byDifficulty = (difficulty) => (question) => difficulty === 'any' || question.difficulty === difficulty;
+const bySearchTerm = (term) => (question) => {
+    const normalized = term.toLowerCase().trim();
+    return normalized === '' || question.question.toLowerCase().includes(normalized) ||
+        question.answers.find(answer => answer.toLowerCase().includes(normalized)) !== undefined;
+};
+
 const evaluatePipeline = () => {
-    const term = UI.searchInput.value.toLowerCase().trim();
-    const diffLevel = UI.diffSel.value;
+    const predicates = [
+        byCategory(UI.catSel.value === 'any' ? 'any' : categoriesData.find(cat => String(cat.id) === UI.catSel.value)?.name),
+        byDifficulty(UI.diffSel.value),
+        bySearchTerm(UI.searchInput.value)
+    ];
     const sortMethod = UI.sortSel.value;
-
-    state.filteredQuestions = state.allQuestions.filter(item => {
-        const searchPass = term === '' || 
-            item.question.toLowerCase().includes(term) ||
-            item.answers.find(ans => ans.toLowerCase().includes(term)) !== undefined;
-        
-        const diffPass = diffLevel === 'any' || item.difficulty === diffLevel;
-        
-        return searchPass && diffPass;
-    });
-
-    if (sortMethod === 'alpha') {
-        state.filteredQuestions.sort((a, b) => a.question.localeCompare(b.question));
-    } else if (sortMethod === 'difficulty') {
+    state.filteredQuestions = state.allQuestions.filter(question => predicates.every(predicate => predicate(question)));
+    if (sortMethod === 'alpha') state.filteredQuestions.sort((a, b) => a.question.localeCompare(b.question));
+    else if (sortMethod === 'difficulty') {
         const levels = { easy: 1, medium: 2, hard: 3 };
         state.filteredQuestions.sort((a, b) => levels[a.difficulty] - levels[b.difficulty]);
     }
-
     state.currentIndex = 0;
     renderPrompt();
 };
@@ -190,6 +200,7 @@ const renderPrompt = () => {
     UI.optList.replaceChildren();
     
     const curr = state.filteredQuestions[state.currentIndex];
+    state.questionStartTime = performance.now();
 
     UI.qCategory.textContent = curr.category;
     UI.qDifficulty.textContent = curr.difficulty;
@@ -217,6 +228,7 @@ const registerClick = (chosenAns, elementClicked) => {
 
     const curr = state.filteredQuestions[state.currentIndex];
     const correct = chosenAns === curr.correctAnswer;
+    state.answerHistory.push({ category: curr.category, difficulty: curr.difficulty, isCorrect: correct, timeTakenMs: Math.round(performance.now() - state.questionStartTime) });
 
     if (correct) {
         state.score += 1;
@@ -242,6 +254,34 @@ const registerClick = (chosenAns, elementClicked) => {
     UI.btnNext.textContent = atEnd ? "Finish & Play Again" : "Next Question";
 };
 
+const renderAnalytics = () => {
+    const history = state.answerHistory;
+    const weightedScore = history.reduce((sum, answer) => sum + (answer.isCorrect ? ({ easy: 10, medium: 20, hard: 30 }[answer.difficulty] || 0) : 0), 0);
+    const averageSeconds = history.length ? history.reduce((sum, answer) => sum + answer.timeTakenMs, 0) / history.length / 1000 : 0;
+    const categories = history.reduce((summary, answer) => {
+        const entry = summary[answer.category] || { total: 0, correct: 0 };
+        entry.total += 1;
+        if (answer.isCorrect) entry.correct += 1;
+        summary[answer.category] = entry;
+        return summary;
+    }, {});
+    const flawless = history.length > 0 && history.every(answer => answer.isCorrect);
+    const hardAnswers = history.filter(answer => answer.difficulty === 'hard');
+    const hardcore = hardAnswers.length > 0 && hardAnswers.every(answer => answer.isCorrect);
+    const speedDemon = history.some(answer => answer.timeTakenMs <= 5000);
+    UI.analyticsScore.textContent = `${weightedScore} points`;
+    UI.analyticsTime.textContent = `${averageSeconds.toFixed(1)} seconds`;
+    UI.analyticsAccuracy.replaceChildren();
+    Object.entries(categories).forEach(([category, data]) => {
+        const row = document.createElement('li');
+        row.textContent = `${category}: ${Math.round((data.correct / data.total) * 100)}% (${data.correct}/${data.total})`;
+        UI.analyticsAccuracy.appendChild(row);
+    });
+    const badges = [flawless && 'Flawless Victory', hardcore && 'Hardcore Challenger', speedDemon && 'Speed Demon'].filter(Boolean);
+    UI.analyticsBadges.textContent = badges.length ? badges.join(' · ') : 'No badges this round';
+    activateView('analytics');
+};
+
 const networkFetch = async () => {
     if (Date.now() < cooldownUntil || fetchInProgress) return;
     fetchInProgress = true;
@@ -249,6 +289,7 @@ const networkFetch = async () => {
     state.score = 0;
     state.currentIndex = 0;
     const catId = UI.catSel.value;
+    state.answerHistory = [];
     const cachedBatch = () => {
         try {
             const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -297,6 +338,7 @@ const injectTriggers = () => {
 
     UI.catSel.addEventListener('change', networkFetch);
     UI.btnRetry.addEventListener('click', networkFetch);
+    UI.btnPlayAgain.addEventListener('click', networkFetch);
 
     [UI.searchInput, UI.diffSel, UI.sortSel].map(node => {
         node.addEventListener('input', evaluatePipeline);
@@ -308,7 +350,7 @@ const injectTriggers = () => {
             state.currentIndex += 1;
             renderPrompt();
         } else {
-            networkFetch();
+            renderAnalytics();
         }
     });
 };
