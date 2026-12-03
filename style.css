@@ -176,3 +176,20 @@ body {
 #question-timer { color: #6d28d9; }
 .lifeline-btn:disabled { cursor: not-allowed; }
 .option-btn.lifeline-removed { opacity: .28; filter: grayscale(.7); text-decoration: line-through; cursor: not-allowed; }
+
+.stats-open-btn { color: #6d28d9; background: rgba(255,255,255,.62); border: 1px solid rgba(124,58,237,.2); backdrop-filter: blur(12px); }
+.dark .stats-open-btn { color: #ddd6fe; background: rgba(255,255,255,.08); border-color: rgba(196,181,253,.25); }
+.option-btn { display: flex; align-items: flex-start; gap: .75rem; }
+.option-keycap { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; border-radius: .45rem; border: 1px solid rgba(124,58,237,.2); background: rgba(124,58,237,.07); color: #6d28d9; font-size: .72rem; font-weight: 700; line-height: 1; }
+.dark .option-keycap { color: #ddd6fe; background: rgba(167,139,250,.12); border-color: rgba(196,181,253,.25); }
+.stats-modal { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: rgba(15, 15, 25, .42); backdrop-filter: blur(10px); }
+.stats-panel { position: relative; width: min(100%, 34rem); box-shadow: 0 24px 80px rgba(0,0,0,.22); animation: stats-enter .2s ease-out; }
+.stats-close { position: absolute; top: 1rem; right: 1.2rem; width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: 1.6rem; line-height: 1; color: #6b7280; background: rgba(0,0,0,.05); }
+.stats-tile { padding: 1rem; border-radius: 1rem; background: rgba(255,255,255,.48); }
+.dark .stats-tile { background: rgba(255,255,255,.06); }
+.stats-tile p { margin-bottom: .35rem; color: #6b7280; font-size: .78rem; }
+.dark .stats-tile p { color: #9ca3af; }
+.stats-tile strong { display: block; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.reset-stats-btn { color: #dc2626; font-size: .9rem; font-weight: 600; padding: .55rem .2rem; }
+body.modal-open { overflow: hidden; }
+@keyframes stats-enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }

@@ -43,6 +43,7 @@
         </div>
         <div class="flex items-center gap-3">
         <button id="timed-mode-toggle" type="button" aria-pressed="false" class="timed-pill px-4 py-2 rounded-full text-sm font-semibold" aria-label="Toggle 15 second timed mode">Timed Mode: Off</button>
+        <button id="stats-open-btn" type="button" class="stats-open-btn px-4 py-2 rounded-full text-sm font-semibold">Stats</button>
         <button id="theme-toggle"
             class="p-3 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 transition-colors duration-200"
             aria-label="Toggle dark mode">
@@ -192,6 +193,20 @@
 
     </main>
 
+    <div id="stats-modal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+        <section class="stats-panel glass-card rounded-3xl p-7 sm:p-9">
+            <button id="stats-close-btn" type="button" class="stats-close" aria-label="Close stats">×</button>
+            <p class="text-xs font-bold uppercase tracking-[.2em] text-purple-600 dark:text-purple-300 mb-2">Your progress</p>
+            <h2 id="stats-title" class="text-3xl font-bold tracking-tight mb-7">Lifetime Stats</h2>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="stats-tile"><p>Games played</p><strong id="lifetime-games">0</strong></div>
+                <div class="stats-tile"><p>Overall accuracy</p><strong id="lifetime-accuracy">0%</strong></div>
+                <div class="stats-tile"><p>All-time best streak</p><strong id="lifetime-streak">0</strong></div>
+                <div class="stats-tile"><p>Top category</p><strong id="lifetime-category">—</strong></div>
+            </div>
+            <button id="reset-stats-btn" type="button" class="reset-stats-btn">Reset Stats</button>
+        </section>
+    </div>
     <script src="script.js"></script>
 </body>
 

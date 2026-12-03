@@ -37,7 +37,8 @@ const state = {
     bestStreak: 0,
     lifelineAvailable: true,
     timedMode: false,
-    timerInterval: null
+    timerInterval: null,
+    roundRecorded: false
 };
 
 const UI = {
@@ -73,7 +74,15 @@ const UI = {
     timerSeconds: document.getElementById('timer-seconds'),
     timerRing: document.getElementById('timer-ring-progress'),
     streakBadge: document.getElementById('streak-badge'),
-    lifeline: document.getElementById('lifeline-btn')
+    lifeline: document.getElementById('lifeline-btn'),
+    statsOpen: document.getElementById('stats-open-btn'),
+    statsModal: document.getElementById('stats-modal'),
+    statsClose: document.getElementById('stats-close-btn'),
+    statsReset: document.getElementById('reset-stats-btn'),
+    lifetimeGames: document.getElementById('lifetime-games'),
+    lifetimeAccuracy: document.getElementById('lifetime-accuracy'),
+    lifetimeStreak: document.getElementById('lifetime-streak'),
+    lifetimeCategory: document.getElementById('lifetime-category')
 };
 
 const decodeText = (value) => {
@@ -83,6 +92,13 @@ const decodeText = (value) => {
 
 const TOKEN_KEY = 'opentdb_session_token';
 const CACHE_KEY = 'quizmaster_last_batch';
+const STATS_KEY = 'quizmaster_lifetime_stats';
+const emptyLifetimeStats = () => ({ gamesPlayed: 0, totalAnswered: 0, totalCorrect: 0, bestStreak: 0, categoryStats: {} });
+const loadLifetimeStats = () => {
+    try { return { ...emptyLifetimeStats(), ...JSON.parse(localStorage.getItem(STATS_KEY) || '{}') }; }
+    catch { return emptyLifetimeStats(); }
+};
+let lifetimeStats = loadLifetimeStats();
 let cooldownUntil = 0;
 let cooldownTimer = null;
 let fetchInProgress = false;
@@ -123,7 +139,7 @@ const startQuestionTimer = () => {
 const useLifeline = () => {
     if (!state.lifelineAvailable || state.hasAnswered) return;
     const incorrectButtons = Array.from(UI.optList.children)
-        .filter(button => button.textContent !== state.filteredQuestions[state.currentIndex].correctAnswer && !button.disabled)
+        .filter(button => button.querySelector('.option-label')?.textContent !== state.filteredQuestions[state.currentIndex].correctAnswer && !button.disabled)
         .slice(0, 2);
     incorrectButtons.forEach(button => { button.disabled = true; button.classList.add('lifeline-removed'); });
     state.lifelineAvailable = false;
@@ -267,7 +283,14 @@ const renderPrompt = () => {
     curr.answers.map(ansText => {
         const btn = document.createElement('button');
         btn.className = 'option-btn';
-        btn.textContent = ansText;
+        const keycap = document.createElement('span');
+        keycap.className = 'option-keycap';
+        keycap.setAttribute('aria-hidden', 'true');
+        keycap.textContent = UI.optList.children.length < 4 ? String(UI.optList.children.length + 1) : String.fromCharCode(65 + UI.optList.children.length - 4);
+        const label = document.createElement('span');
+        label.className = 'option-label';
+        label.textContent = ansText;
+        btn.append(keycap, label);
         btn.onclick = () => registerClick(ansText, btn);
         UI.optList.appendChild(btn);
         return ansText;
@@ -303,7 +326,7 @@ const registerClick = (chosenAns, elementClicked, timedOut = false) => {
     }
 
     Array.from(UI.optList.children).map(btnElm => {
-        const textVal = btnElm.textContent;
+        const textVal = btnElm.querySelector('.option-label')?.textContent || btnElm.textContent;
         btnElm.disabled = true;
 
         if (textVal === curr.correctAnswer) {
@@ -323,6 +346,20 @@ const registerClick = (chosenAns, elementClicked, timedOut = false) => {
 
 const renderAnalytics = () => {
     const history = state.answerHistory;
+    if (!state.roundRecorded && history.length) {
+        state.roundRecorded = true;
+        lifetimeStats.gamesPlayed += 1;
+        lifetimeStats.totalAnswered += history.length;
+        lifetimeStats.totalCorrect += history.filter(answer => answer.isCorrect).length;
+        lifetimeStats.bestStreak = Math.max(lifetimeStats.bestStreak, state.bestStreak);
+        history.forEach(answer => {
+            const stats = lifetimeStats.categoryStats[answer.category] || { correct: 0, total: 0 };
+            stats.total += 1;
+            if (answer.isCorrect) stats.correct += 1;
+            lifetimeStats.categoryStats[answer.category] = stats;
+        });
+        try { localStorage.setItem(STATS_KEY, JSON.stringify(lifetimeStats)); } catch (error) { console.warn('Could not save lifetime stats.', error); }
+    }
     const weightedScore = history.reduce((sum, answer) => sum + (answer.isCorrect ? ({ easy: 10, medium: 20, hard: 30 }[answer.difficulty] || 0) * answer.multiplier : 0), 0);
     const averageSeconds = history.length ? history.reduce((sum, answer) => sum + answer.timeTakenMs, 0) / history.length / 1000 : 0;
     const categories = history.reduce((summary, answer) => {
@@ -358,6 +395,7 @@ const networkFetch = async () => {
     state.currentIndex = 0;
     const catId = UI.catSel.value;
     state.answerHistory = [];
+    state.roundRecorded = false;
     state.currentStreak = 0;
     state.bestStreak = 0;
     state.lifelineAvailable = true;
@@ -404,6 +442,30 @@ const networkFetch = async () => {
     }
 };
 
+const renderLifetimeStats = () => {
+    UI.lifetimeGames.textContent = lifetimeStats.gamesPlayed;
+    UI.lifetimeAccuracy.textContent = `${lifetimeStats.totalAnswered ? Math.round(lifetimeStats.totalCorrect / lifetimeStats.totalAnswered * 100) : 0}%`;
+    UI.lifetimeStreak.textContent = lifetimeStats.bestStreak;
+    const topCategory = Object.entries(lifetimeStats.categoryStats).sort((a, b) => {
+        const accuracyA = a[1].total ? a[1].correct / a[1].total : 0;
+        const accuracyB = b[1].total ? b[1].correct / b[1].total : 0;
+        return accuracyB - accuracyA || b[1].total - a[1].total;
+    })[0];
+    UI.lifetimeCategory.textContent = topCategory ? `${topCategory[0]} (${Math.round(topCategory[1].correct / topCategory[1].total * 100)}%)` : '—';
+};
+
+const openStatsModal = () => {
+    renderLifetimeStats();
+    UI.statsModal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    UI.statsClose.focus();
+};
+const closeStatsModal = () => {
+    UI.statsModal.classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    UI.statsOpen.focus();
+};
+
 const injectTriggers = () => {
     UI.themeT.addEventListener('click', () => {
         document.documentElement.classList.toggle('dark');
@@ -422,6 +484,33 @@ const injectTriggers = () => {
         }
     });
     UI.lifeline.addEventListener('click', useLifeline);
+    UI.statsOpen.addEventListener('click', openStatsModal);
+    UI.statsClose.addEventListener('click', closeStatsModal);
+    UI.statsModal.addEventListener('click', event => { if (event.target === UI.statsModal) closeStatsModal(); });
+    UI.statsReset.addEventListener('click', () => {
+        if (!window.confirm('Reset all lifetime Quiz Master stats? This cannot be undone.')) return;
+        lifetimeStats = emptyLifetimeStats();
+        localStorage.removeItem(STATS_KEY);
+        renderLifetimeStats();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !UI.statsModal.classList.contains('hidden')) { closeStatsModal(); return; }
+        if (!UI.statsModal.classList.contains('hidden')) return;
+        const tag = document.activeElement?.tagName;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+        if (/^[1-4]$/.test(event.key) || /^[a-d]$/i.test(event.key)) {
+            if (state.hasAnswered || !state.filteredQuestions.length) return;
+            const index = /^[1-4]$/.test(event.key) ? Number(event.key) - 1 : event.key.toUpperCase().charCodeAt(0) - 65;
+            const enabled = Array.from(UI.optList.children).filter(button => !button.disabled);
+            const target = enabled[index];
+            if (target) { event.preventDefault(); target.click(); }
+            return;
+        }
+        if ((event.key === 'Enter' || event.code === 'Space') && state.hasAnswered && !UI.btnNext.disabled) {
+            event.preventDefault();
+            UI.btnNext.click();
+        }
+    });
 
     [UI.searchInput, UI.diffSel, UI.sortSel].map(node => {
         node.addEventListener('input', evaluatePipeline);
@@ -440,6 +529,7 @@ const injectTriggers = () => {
 
 const AppStart = () => {
     hydrateCategories();
+    renderLifetimeStats();
     injectTriggers();
     networkFetch();
 };
